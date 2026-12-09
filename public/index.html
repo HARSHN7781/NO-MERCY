@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UNO No Mercy - 8 Player</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- LOBBY SCREEN -->
+  <div id="lobby-screen" class="screen">
+    <h1>UNO NO MERCY</h1>
+    <div id="join-form">
+      <input type="text" id="player-name" placeholder="Your Name" maxlength="14" />
+      <input type="text" id="room-code" placeholder="Room Code (e.g. SQUAD)" maxlength="10" />
+      <button id="join-btn">Join / Create Room</button>
+    </div>
+
+    <div id="waiting-room" class="hidden">
+      <h2>Room: <span id="display-room-code"></span></h2>
+      <p>Players (<span id="player-count">0</span>/8):</p>
+      <ul id="player-list"></ul>
+      <button id="start-btn" class="hidden">Start Game</button>
+      <p id="wait-msg">Waiting for host to start...</p>
+    </div>
+  </div>
+
+  <!-- GAME TABLE SCREEN -->
+  <div id="game-screen" class="screen hidden">
+    <div id="opponents-bar"></div>
+
+    <div id="center-table">
+      <div id="status-banner">Your Turn!</div>
+      <div id="piles">
+        <button id="draw-pile" class="has-back" title="Draw Card">
+          <small id="stack-badge"></small>
+        </button>
+        <div id="discard-pile" class="card"></div>
+      </div>
+      <div id="active-color-pill">Active Color: <span id="color-label">RED</span></div>
+    </div>
+
+    <div id="my-hand-container">
+      <div id="my-info">Your Hand (<span id="my-card-count">0</span>/25)</div>
+      <div id="my-hand"></div>
+    </div>
+  </div>
+
+  <!-- COLOR PICKER MODAL (Wild & Color Roulette) -->
+  <div id="color-modal" class="modal hidden">
+    <div class="modal-box">
+      <h3 id="color-modal-title">Choose a Color</h3>
+      <div class="color-buttons">
+        <button class="color-btn red" data-color="red">RED</button>
+        <button class="color-btn yellow" data-color="yellow">YELLOW</button>
+        <button class="color-btn green" data-color="green">GREEN</button>
+        <button class="color-btn blue" data-color="blue">BLUE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PLAYER SWAP MODAL (7 Card) -->
+  <div id="swap-modal" class="modal hidden">
+    <div class="modal-box">
+      <h3>Swap Hands With:</h3>
+      <div id="swap-targets"></div>
+    </div>
+  </div>
+
+  <!-- WINNER OVERLAY -->
+  <div id="winner-modal" class="modal hidden">
+    <div class="modal-box">
+      <h2 id="winner-text"></h2>
+      <button onclick="location.reload()">Play Again</button>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="client.js"></script>
+</body>
+</html>
