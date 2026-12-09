@@ -4,6 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UNO No Mercy - 8 Player</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
@@ -27,21 +30,28 @@
 
   <!-- GAME TABLE SCREEN -->
   <div id="game-screen" class="screen hidden">
-    <div id="opponents-bar"></div>
+    <div id="opponents-arch"></div>
 
     <div id="center-table">
-      <div id="status-banner">Your Turn!</div>
-      <div id="piles">
-        <button id="draw-pile" class="has-back" title="Draw Card">
-          <small id="stack-badge"></small>
-        </button>
-        <div id="discard-pile" class="card"></div>
+      <div id="status-banner">YOUR TURN</div>
+
+      <div id="table-middle-row">
+        <div id="piles">
+          <button id="draw-pile" class="has-back" title="Draw Card">
+            <small id="stack-badge"></small>
+          </button>
+          <div id="discard-pile" class="card"></div>
+        </div>
+
+        <div id="active-color-box">
+          <div class="color-title">COLOR:</div>
+          <div id="color-label">YELLOW</div>
+        </div>
       </div>
-      <div id="active-color-pill">Active Color: <span id="color-label">RED</span></div>
     </div>
 
     <div id="my-hand-container">
-      <div id="my-info">Your Hand (<span id="my-card-count">0</span>/25)</div>
+      <div id="my-info">YOUR HAND (<span id="my-card-count">0</span>/25)</div>
       <div id="my-hand"></div>
     </div>
   </div>

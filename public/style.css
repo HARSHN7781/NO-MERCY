@@ -1,111 +1,359 @@
-* { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Arial Black', Impact, system-ui, sans-serif; }
-body { background: radial-gradient(circle at center, #22252a 0%, #0d0e11 100%); color: #fff; height: 100vh; overflow: hidden; }
-.hidden { display: none !important; }
-
-.screen { height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; }
-h1 { font-size: 2.8rem; color: #ff3b30; letter-spacing: 2px; margin-bottom: 20px; text-shadow: 0 4px 12px rgba(255, 59, 48, 0.4); }
-
-#join-form, #waiting-room { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 320px; }
-input, button { padding: 12px; border-radius: 8px; border: none; font-size: 1rem; font-family: system-ui, sans-serif; }
-input { background: #222; color: #fff; border: 1px solid #444; }
-button { background: #ff3b30; color: #fff; font-weight: bold; cursor: pointer; }
-button:hover { opacity: 0.9; }
-#player-list { list-style: none; background: #1e1e1e; padding: 10px; border-radius: 8px; font-family: system-ui, sans-serif; }
-#player-list li { padding: 6px 0; border-bottom: 1px solid #333; }
-
-/* Game Layout */
-#game-screen { justify-content: space-between; }
-#opponents-bar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; width: 100%; }
-.opp-badge { background: #1e1e1e; border: 2px solid #333; border-radius: 10px; padding: 8px 14px; text-align: center; min-width: 100px; font-family: system-ui, sans-serif; }
-.opp-badge.active-turn { border-color: #ffcc00; box-shadow: 0 0 12px #ffcc0088; }
-.opp-badge.eliminated { opacity: 0.4; text-decoration: line-through; border-color: #ff3b30; }
-.opp-badge.danger { color: #ff3b30; font-weight: bold; }
-
-#center-table { display: flex; flex-direction: column; align-items: center; gap: 14px; }
-#status-banner { font-size: 1.2rem; font-weight: bold; color: #ffcc00; font-family: system-ui, sans-serif; text-shadow: 0 2px 6px #000; }
-#piles { display: flex; gap: 28px; align-items: center; justify-content: center; }
-
-/* Draw Deck (Uses BACK.png with CSS Fallback) */
-#draw-pile {
-  width: 105px; height: 155px; border-radius: 14px;
-  background: #141414; border: 5px solid #ffffff;
-  box-shadow: -4px 4px 0 #999, -7px 7px 0 #fff, 0 10px 20px rgba(0,0,0,0.7);
-  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  cursor: pointer; transition: transform 0.15s;
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: 'Anton', Impact, 'Arial Black', sans-serif;
 }
-#draw-pile::before {
-  content: "UNO";
-  background: #d92b2b; color: #ffcc00; font-size: 1.4rem; font-weight: 900;
-  padding: 14px 18px; border-radius: 50%; transform: rotate(-25deg);
-  border: 3px solid #fff; text-shadow: 2px 2px 0 #000;
+
+body {
+  background: #0d1610;
+  color: #fff;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.screen {
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+/* Lobby Styling */
+#lobby-screen {
+  background: radial-gradient(circle at center, #1b3826 0%, #09120c 100%);
+}
+h1 {
+  font-size: 3.4rem;
+  color: #ff3b30;
+  letter-spacing: 3px;
+  margin-bottom: 20px;
+  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.8);
+}
+#join-form, #waiting-room {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+  max-width: 320px;
+}
+input, button {
+  padding: 12px;
+  border-radius: 8px;
+  border: none;
+  font-size: 1rem;
+  font-family: system-ui, -apple-system, sans-serif;
+}
+input {
+  background: #16241b;
+  color: #fff;
+  border: 1px solid #355842;
+}
+button {
+  background: #ff3b30;
+  color: #fff;
+  font-weight: bold;
+  cursor: pointer;
+}
+button:hover {
+  opacity: 0.92;
+}
+#player-list {
+  list-style: none;
+  background: rgba(15, 25, 19, 0.9);
+  padding: 10px;
+  border-radius: 8px;
+  font-family: system-ui, sans-serif;
+}
+#player-list li {
+  padding: 6px 0;
+  border-bottom: 1px solid #2b4434;
+}
+
+/* =========================================================
+   GAME TABLE SCREEN (/assets/BASE.png)
+   ========================================================= */
+#game-screen {
+  position: relative;
+  justify-content: space-between;
+  padding: 0;
+  background: #114b2b url('/assets/BASE.png') center top / cover no-repeat;
+}
+
+/* Curved Opponent Seats Container */
+#opponents-arch {
+  position: relative;
+  width: 100%;
+  height: 36vh;
+  pointer-events: none;
+}
+
+.opp-badge {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  background: rgba(24, 24, 24, 0.92);
+  border: 2px solid #444;
+  border-radius: 10px;
+  padding: 8px 18px;
+  text-align: center;
+  min-width: 110px;
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.65);
+  font-family: system-ui, -apple-system, sans-serif;
+  transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+}
+.opp-badge .opp-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #fff;
+  margin-bottom: 2px;
+}
+.opp-badge .opp-cards {
+  font-size: 0.95rem;
+  font-weight: 800;
+  color: #e5e5e5;
+}
+.opp-badge.active-turn {
+  border-color: #ffcc00;
+  box-shadow: 0 0 18px rgba(255, 204, 0, 0.85);
+  transform: translate(-50%, -50%) scale(1.07);
+}
+.opp-badge.eliminated {
+  opacity: 0.4;
+  text-decoration: line-through;
+  border-color: #ff3b30;
+}
+.opp-badge.danger .opp-cards {
+  color: #ff453a;
+}
+
+/* Center Table (YOUR TURN + Piles + COLOR: YELLOW) */
+#center-table {
+  position: absolute;
+  top: 45%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  z-index: 4;
+}
+
+#status-banner {
+  font-size: 2.3rem;
+  letter-spacing: 1.5px;
+  color: #ffffff;
+  text-transform: uppercase;
+  text-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
+}
+
+#table-middle-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 24px;
+  position: relative;
+}
+
+#piles {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+/* Draw Pile */
+#draw-pile {
+  width: 108px;
+  height: 158px;
+  border-radius: 12px;
+  background: #141414;
+  border: 4px solid #ffffff;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.15s;
 }
 #draw-pile.has-back {
-  background: url('/cards/BACK.png') center/contain no-repeat;
+  background: url('/cards/BACK.png') center / contain no-repeat;
   border: none;
-  box-shadow: none;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.75));
+  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.75));
 }
-#draw-pile.has-back::before {
-  display: none;
+#draw-pile:hover {
+  transform: scale(1.05);
 }
-#draw-pile:hover { transform: scale(1.04); }
 
 #stack-badge {
-  position: absolute; bottom: 8px; background: #ffcc00; color: #000;
-  padding: 3px 8px; border-radius: 6px; font-size: 0.85rem; font-weight: 900;
-  box-shadow: 0 2px 6px rgba(0,0,0,0.8);
+  position: absolute;
+  bottom: -10px;
+  background: #ff3b30;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  font-weight: 900;
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
 }
-#stack-badge:empty { display: none; }
+#stack-badge:empty {
+  display: none;
+}
 
-/* Realistic CSS Fallback Card */
+/* Active Discard Card (Slightly taller than draw pile like LAYOUT1) */
+#discard-pile.card {
+  width: 128px;
+  height: 188px;
+  cursor: default;
+}
+#discard-pile.card:hover {
+  transform: none;
+}
+
+/* Right-Side Color Indicator */
+#active-color-box {
+  position: absolute;
+  left: calc(100% + 22px);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.05;
+  white-space: nowrap;
+  text-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
+}
+.color-title {
+  font-size: 1.9rem;
+  color: #ffffff;
+  letter-spacing: 1px;
+}
+#color-label {
+  font-size: 2.1rem;
+  color: #ffcc00;
+  letter-spacing: 1px;
+}
+
+/* =========================================================
+   BOTTOM HAND (Overlapped Cards + Playable Auto-Raise)
+   ========================================================= */
+#my-hand-container {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  z-index: 6;
+}
+
+#my-info {
+  font-size: 1.85rem;
+  letter-spacing: 1px;
+  color: #ffffff;
+  margin-bottom: 6px;
+  text-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
+}
+
+#my-hand {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  max-width: 96vw;
+  overflow-x: auto;
+  overflow-y: visible;
+  padding: 36px 24px 0 24px;
+  margin-bottom: -18px; /* Tucks bottom edge slightly like LAYOUT1 */
+}
+
+/* Base Card Styling */
 .card {
-  width: 105px; height: 155px; border-radius: 14px;
-  border: 5px solid #ffffff;
-  position: relative; overflow: hidden;
-  display: flex; align-items: center; justify-content: center;
-  cursor: pointer; user-select: none; flex-shrink: 0;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.65), inset 0 0 10px rgba(0, 0, 0, 0.25);
-  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  width: 124px;
+  height: 182px;
+  border-radius: 12px;
+  border: 4px solid #ffffff;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  user-select: none;
+  flex-shrink: 0;
+  box-shadow: -4px 4px 14px rgba(0, 0, 0, 0.65);
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), filter 0.2s ease, margin 0.2s ease;
 }
-.card:hover {
-  transform: translateY(-16px) scale(1.05);
-  z-index: 5;
+
+/* Overlap cards inside player's hand */
+#my-hand .card {
+  margin-left: -34px;
 }
+#my-hand .card:first-child {
+  margin-left: 0;
+}
+
+/* Playable Card Auto-Raise Feature (When it's your turn) */
+#my-hand .card.playable {
+  transform: translateY(-22px);
+  filter: drop-shadow(0 0 10px rgba(255, 230, 100, 0.7));
+  z-index: 2;
+}
+#my-hand .card.playable:hover {
+  transform: translateY(-42px) scale(1.06);
+  z-index: 15;
+}
+
+/* Unplayable Card State during your turn */
+#my-hand .card.unplayable {
+  filter: brightness(0.68);
+  cursor: not-allowed;
+}
+#my-hand .card.unplayable:hover {
+  transform: translateY(-8px);
+  z-index: 10;
+}
+
+/* Neutral hover when waiting for other players */
+#my-hand .card:not(.playable):not(.unplayable):hover {
+  transform: translateY(-24px) scale(1.04);
+  z-index: 12;
+}
+
+/* CSS Fallback Card Styling (if a PNG hasn't been added yet) */
 .card::before {
   content: "";
   position: absolute;
-  width: 86px; height: 126px;
+  width: 96px;
+  height: 142px;
   background: #ffffff;
   border-radius: 50%;
   transform: rotate(28deg);
-  box-shadow: inset 0 2px 6px rgba(0,0,0,0.2);
 }
-
 .card-corner {
   position: absolute;
-  font-size: 0.95rem;
-  font-weight: 900;
+  font-size: 1.05rem;
   color: #ffffff;
-  text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
+  text-shadow: 1px 1px 0 #000, -1px -1px 0 #000;
   z-index: 2;
-  line-height: 1;
 }
-.card-corner.top-left { top: 6px; left: 7px; }
-.card-corner.bottom-right { bottom: 6px; right: 7px; transform: rotate(180deg); }
-
+.card-corner.top-left { top: 6px; left: 8px; }
+.card-corner.bottom-right { bottom: 6px; right: 8px; transform: rotate(180deg); }
 .card-center {
   position: relative;
   z-index: 2;
-  font-size: 1.75rem;
-  font-weight: 900;
+  font-size: 2rem;
   text-align: center;
-  line-height: 1.05;
-  padding: 0 4px;
-  text-shadow: 2px 2px 0 #000, -1px -1px 0 #000;
+  text-shadow: 2px 2px 0 #000;
 }
-.card-center.small-text { font-size: 1.05rem; }
+.card-center.small-text { font-size: 1.15rem; }
 
-/* Card Colors */
 .card.red { background: #d92b2b; }
 .card.red .card-center { color: #d92b2b; }
 .card.yellow { background: #eab308; }
@@ -119,17 +367,13 @@ button:hover { opacity: 0.9; }
   background: conic-gradient(#d92b2b 0deg 90deg, #2563eb 90deg 180deg, #eab308 180deg 270deg, #16a34a 270deg 360deg);
   border: 3px solid #fff;
 }
-.card.wild .card-center {
-  color: #ffffff;
-  text-shadow: 2px 2px 0 #000, -2px -2px 0 #000, 2px -2px 0 #000, -2px 2px 0 #000;
-}
+.card.wild .card-center { color: #ffffff; }
 
-/* Custom Scanned PNG Card Styling */
+/* Custom PNG Card Overrides */
 .card.has-image {
   border: none;
   background: transparent;
   box-shadow: none;
-  padding: 0;
   overflow: visible;
 }
 .card.has-image::before,
@@ -143,32 +387,55 @@ button:hover { opacity: 0.9; }
   object-fit: contain;
   display: block;
   pointer-events: none;
-  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.75));
-}
-
-/* Centered Hand Container */
-#my-hand-container {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-}
-#my-info { margin-bottom: 6px; font-weight: bold; font-family: system-ui, sans-serif; }
-#my-hand {
-  display: flex;
-  gap: 10px;
-  max-width: 100%;
-  overflow-x: auto;
-  padding: 22px 16px 12px 16px;
-  margin: 0 auto;
+  filter: drop-shadow(-4px 6px 10px rgba(0, 0, 0, 0.75));
 }
 
 /* Modals */
-.modal { position: fixed; inset: 0; background: rgba(0,0,0,0.82); display: flex; align-items: center; justify-content: center; z-index: 20; }
-.modal-box { background: #1e1e1e; padding: 24px; border-radius: 14px; text-align: center; display: flex; flex-direction: column; gap: 14px; border: 2px solid #333; }
-.color-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.modal {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 30;
+}
+.modal-box {
+  background: #18221c;
+  padding: 24px;
+  border-radius: 14px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  border: 2px solid #355842;
+  font-family: system-ui, sans-serif;
+}
+.color-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
 .color-btn.red { background: #d92b2b; }
 .color-btn.yellow { background: #eab308; color: #111; }
 .color-btn.green { background: #16a34a; }
 .color-btn.blue { background: #2563eb; }
-#swap-targets { display: flex; flex-direction: column; gap: 8px; }
+#swap-targets {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* Mobile Portrait Adjustments */
+@media (max-width: 768px) {
+  #status-banner { font-size: 1.7rem; }
+  #draw-pile { width: 84px; height: 122px; }
+  #discard-pile.card { width: 98px; height: 144px; }
+  .color-title { font-size: 1.3rem; }
+  #color-label { font-size: 1.5rem; }
+  #active-color-box { left: calc(100% + 12px); }
+  .card { width: 96px; height: 142px; }
+  #my-hand .card { margin-left: -36px; }
+  .opp-badge { min-width: 74px; padding: 5px 8px; }
+  .opp-badge .opp-name, .opp-badge .opp-cards { font-size: 0.75rem; }
+}

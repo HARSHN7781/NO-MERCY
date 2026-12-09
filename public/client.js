@@ -2,6 +2,14 @@ const socket = io();
 let myId = null;
 let pendingWildCardId = null;
 
+const STACK_RANK = {
+  draw2: 1,
+  draw4: 2,
+  wild_reverse_draw4: 3,
+  wild_draw6: 4,
+  wild_draw10: 5,
+};
+
 const CARD_LABELS = {
   draw2: { corner: '+2', center: '+2' },
   draw4: { corner: '+4', center: '+4' },
@@ -15,7 +23,6 @@ const CARD_LABELS = {
   wild_roulette: { corner: '◎', center: 'COLOR' },
 };
 
-// Maps RED, YELLOW, BLUE, GREEN action cards to your exact filename suffixes
 const COLOR_IMAGE_MAP = {
   draw2: '+2',
   draw4: '+4',
@@ -25,7 +32,6 @@ const COLOR_IMAGE_MAP = {
   discard_all: 'STACK',
 };
 
-// Maps Wild cards to your exact filenames
 const WILD_IMAGE_MAP = {
   wild_reverse_draw4: '+4.png',
   wild_draw6: '+6.png',
@@ -33,22 +39,59 @@ const WILD_IMAGE_MAP = {
   wild_roulette: 'ROULLETE.png',
 };
 
+// Curved table arch positions (left %, top %) matching LAYOUT1.jpg for 1..7 opponents
+const ARCH_PRESETS = {
+  1: [{ left: 50, top: 32 }],
+  2: [{ left: 32, top: 38 }, { left: 68, top: 38 }],
+  3: [{ left: 22, top: 48 }, { left: 50, top: 32 }, { left: 78, top: 48 }],
+  4: [{ left: 16, top: 56 }, { left: 38, top: 36 }, { left: 62, top: 36 }, { left: 84, top: 56 }],
+  5: [{ left: 12, top: 64 }, { left: 29, top: 42 }, { left: 50, top: 32 }, { left: 71, top: 42 }, { left: 88, top: 64 }],
+  6: [{ left: 9, top: 72 }, { left: 23, top: 48 }, { left: 41, top: 34 }, { left: 59, top: 34 }, { left: 77, top: 48 }, { left: 91, top: 72 }],
+  7: [
+    { left: 6, top: 92 },
+    { left: 17, top: 62 },
+    { left: 30, top: 40 },
+    { left: 44, top: 31 },
+    { left: 56, top: 31 },
+    { left: 70, top: 40 },
+    { left: 83, top: 62 },
+  ],
+};
+
+function canPlayCard(card, state) {
+  const topCard = state.topCard;
+  if (!topCard) return false;
+
+  if (state.pendingDrawCount > 0) {
+    const cardRank = STACK_RANK[card.type] || 0;
+    const topRank = STACK_RANK[topCard.type] || 0;
+    return cardRank > 0 && cardRank >= topRank;
+  }
+
+  if (card.color === 'wild') return true;
+  if (card.color === state.currentColor) return true;
+  if (card.type === 'number' && topCard.type === 'number' && card.value === topCard.value) return true;
+  if (card.type !== 'number' && card.type === topCard.type) return true;
+
+  return false;
+}
+
 function getCardImagePath(card) {
   if (card.color === 'wild') {
     const fileName = WILD_IMAGE_MAP[card.type] || `${card.type.toUpperCase()}.png`;
     return `/cards/${encodeURIComponent(fileName)}`;
   }
 
-  const colorPrefix = card.color.toUpperCase(); // RED, YELLOW, BLUE, GREEN
+  const colorPrefix = card.color.toUpperCase();
   if (card.type === 'number') {
-    return `/cards/${colorPrefix}${card.value}.png`; // e.g., YELLOW1.png, BLUE1.png, GREEN1.png
+    return `/cards/${colorPrefix}${card.value}.png`;
   }
   const typeSuffix = COLOR_IMAGE_MAP[card.type] || card.type.toUpperCase();
-  return `/cards/${colorPrefix}${encodeURIComponent(typeSuffix)}.png`; // e.g., YELLOW+2.png, BLUESKIP.png
+  return `/cards/${colorPrefix}${encodeURIComponent(typeSuffix)}.png`;
 }
 
-function renderCardVisuals(cardEl, card) {
-  cardEl.className = `card ${card.color} has-image`;
+function renderCardVisuals(cardEl, card, extraClasses = []) {
+  cardEl.className = ['card', card.color, 'has-image', ...extraClasses].join(' ');
   const imgPath = getCardImagePath(card);
 
   const isNumber = card.type === 'number';
@@ -96,49 +139,73 @@ socket.on('stateUpdate', (state) => {
   document.getElementById('lobby-screen').classList.add('hidden');
   document.getElementById('game-screen').classList.remove('hidden');
 
-  // Render Opponents
-  const oppBar = document.getElementById('opponents-bar');
-  oppBar.innerHTML = state.players
-    .filter((p) => p.id !== myId)
-    .map((p) => {
+  // Arrange Opponents in Seat Order Along the Curved Arch
+  const myIndex = state.players.findIndex((p) => p.id === myId);
+  const orderedOpponents = [];
+  if (myIndex !== -1) {
+    for (let i = 1; i < state.players.length; i++) {
+      orderedOpponents.push(state.players[(myIndex + i) % state.players.length]);
+    }
+  } else {
+    orderedOpponents.push(...state.players.filter((p) => p.id !== myId));
+  }
+
+  const archEl = document.getElementById('opponents-arch');
+  const coords = ARCH_PRESETS[orderedOpponents.length] || ARCH_PRESETS[7];
+
+  archEl.innerHTML = orderedOpponents
+    .map((p, idx) => {
+      const pos = coords[idx] || { left: 50, top: 35 };
       const classes = ['opp-badge'];
       if (p.id === state.turnPlayerId) classes.push('active-turn');
       if (p.eliminated) classes.push('eliminated');
       if (p.cardCount >= 20 && !p.eliminated) classes.push('danger');
-      return `<div class="${classes.join(' ')}">
-        <div>${p.name}</div>
-        <div>${p.eliminated ? 'OUT (25+)' : `${p.cardCount} cards`}</div>
+
+      return `<div class="${classes.join(' ')}" style="left: ${pos.left}%; top: ${pos.top}%;">
+        <div class="opp-name">${p.name}</div>
+        <div class="opp-cards">${p.eliminated ? 'OUT (25+)' : `${p.cardCount} cards`}</div>
       </div>`;
     })
     .join('');
 
-  // Render Top Discard & Active Color
+  // Render Top Discard & Right-Side Active Color
   const discardEl = document.getElementById('discard-pile');
   renderCardVisuals(discardEl, state.topCard);
 
   const colorLabel = document.getElementById('color-label');
   colorLabel.textContent = state.currentColor.toUpperCase();
-  colorLabel.style.color = state.currentColor === 'yellow' ? '#ffcc00' : state.currentColor;
+  const colorHexMap = {
+    red: '#ff3b30',
+    yellow: '#ffcc00',
+    green: '#34c759',
+    blue: '#3b82f6',
+  };
+  colorLabel.style.color = colorHexMap[state.currentColor] || '#ffffff';
 
   // Stack Badge & Turn Banner
   document.getElementById('stack-badge').textContent =
     state.pendingDrawCount > 0 ? `TAKE +${state.pendingDrawCount}` : '';
 
-  const isMyTurn = state.turnPlayerId === myId;
+  const isMyTurn = state.turnPlayerId === myId && !state.pendingAction;
   const activePlayer = state.players.find((p) => p.id === state.turnPlayerId);
   document.getElementById('status-banner').textContent = isMyTurn
-    ? (state.pendingDrawCount > 0 ? `YOUR TURN — Stack a Draw card or Take +${state.pendingDrawCount}!` : 'YOUR TURN!')
-    : `Waiting for ${activePlayer ? activePlayer.name : '...'}`;
+    ? (state.pendingDrawCount > 0 ? `YOUR TURN — STACK OR TAKE +${state.pendingDrawCount}` : 'YOUR TURN')
+    : `WAITING FOR ${activePlayer ? activePlayer.name.toUpperCase() : '...'}`;
 
-  // Render My Hand
+  // Render Overlapped Hand with Auto-Raised Playable Cards
   document.getElementById('my-card-count').textContent = state.myHand.length;
   const handEl = document.getElementById('my-hand');
   handEl.innerHTML = '';
+
   state.myHand.forEach((card) => {
     const cardDiv = document.createElement('div');
-    renderCardVisuals(cardDiv, card);
+    const playable = isMyTurn && canPlayCard(card, state);
+    const stateClass = isMyTurn ? (playable ? ['playable'] : ['unplayable']) : [];
+
+    renderCardVisuals(cardDiv, card, stateClass);
+
     cardDiv.onclick = () => {
-      if (!isMyTurn) return;
+      if (!isMyTurn || !playable) return;
       if (card.color === 'wild') {
         pendingWildCardId = card.id;
         document.getElementById('color-modal-title').textContent =
@@ -205,3 +272,22 @@ document.querySelectorAll('.color-btn').forEach((btn) => {
 });
 
 socket.on('errorMsg', (msg) => alert(msg));
+
+// Preload table background & all card PNGs while in lobby
+window.addEventListener('load', () => {
+  const colors = ['RED', 'YELLOW', 'BLUE', 'GREEN'];
+  const nums = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  const actions = ['+2', '+4', 'SKIP', 'ALLSKIP', 'REVERSE', 'STACK'];
+  const wilds = ['+4.png', '+6.png', '+10.png', 'ROULLETE.png', 'BACK.png'];
+
+  const urls = ['/assets/BASE.png', ...wilds.map((f) => `/cards/${encodeURIComponent(f)}`)];
+  colors.forEach((c) => {
+    nums.forEach((n) => urls.push(`/cards/${c}${n}.png`));
+    actions.forEach((a) => urls.push(`/cards/${c}${encodeURIComponent(a)}.png`));
+  });
+
+  urls.forEach((src) => {
+    const img = new Image();
+    img.src = src;
+  });
+});
