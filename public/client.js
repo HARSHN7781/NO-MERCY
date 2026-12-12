@@ -2,6 +2,9 @@ const socket = io();
 let myId = null;
 let pendingWildCardId = null;
 
+// In-memory decoded bitmap cache so cards render instantaneously with zero lag
+const decodedImageCache = new Map();
+
 const STACK_RANK = {
   draw2: 1,
   draw4: 2,
@@ -39,7 +42,6 @@ const WILD_IMAGE_MAP = {
   wild_roulette: 'ROULLETE.png',
 };
 
-// Curved table arch positions (left %, top %) matching LAYOUT1.jpg for 1..7 opponents
 const ARCH_PRESETS = {
   1: [{ left: 50, top: 32 }],
   2: [{ left: 32, top: 38 }, { left: 68, top: 38 }],
@@ -57,6 +59,35 @@ const ARCH_PRESETS = {
     { left: 83, top: 62 },
   ],
 };
+
+function preloadAndDecodeAllAssets() {
+  const colors = ['RED', 'YELLOW', 'BLUE', 'GREEN'];
+  const nums = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+  const actions = ['+2', '+4', 'SKIP', 'ALLSKIP', 'REVERSE', 'STACK'];
+  const wilds = ['+4.png', '+6.png', '+10.png', 'ROULLETE.png', 'BACK.png'];
+
+  const urls = ['/assets/BASE.png', ...wilds.map((f) => `/cards/${encodeURIComponent(f)}`)];
+  colors.forEach((c) => {
+    nums.forEach((n) => urls.push(`/cards/${c}${n}.png`));
+    actions.forEach((a) => urls.push(`/cards/${c}${encodeURIComponent(a)}.png`));
+  });
+
+  urls.forEach((src) => {
+    if (decodedImageCache.has(src)) return;
+    const img = new Image();
+    img.decoding = 'async';
+    img.src = src;
+    if (img.decode) {
+      img.decode()
+        .then(() => decodedImageCache.set(src, img))
+        .catch(() => {});
+    } else {
+      img.onload = () => decodedImageCache.set(src, img);
+    }
+  });
+}
+
+preloadAndDecodeAllAssets();
 
 function canPlayCard(card, state) {
   const topCard = state.topCard;
@@ -100,12 +131,42 @@ function renderCardVisuals(cardEl, card, extraClasses = []) {
   const smallClass = String(centerText).length > 3 ? 'small-text' : '';
 
   cardEl.innerHTML = `
-    <img src="${imgPath}" alt="${card.color} ${card.type}" class="card-img"
-         onerror="this.parentElement.classList.remove('has-image'); this.remove();" />
     <span class="card-corner top-left">${cornerText}</span>
     <span class="card-center ${smallClass}">${centerText}</span>
     <span class="card-corner bottom-right">${cornerText}</span>
   `;
+
+  const cached = decodedImageCache.get(imgPath);
+  const imgEl = cached ? cached.cloneNode(false) : document.createElement('img');
+  imgEl.src = imgPath;
+  imgEl.alt = `${card.color} ${card.type}`;
+  imgEl.className = 'card-img';
+  imgEl.onerror = function () {
+    cardEl.classList.remove('has-image');
+    imgEl.remove();
+  };
+  cardEl.prepend(imgEl);
+}
+
+function createHandCardElement(card, isMyTurn, state) {
+  const cardDiv = document.createElement('div');
+  const playable = isMyTurn && canPlayCard(card, state);
+  const stateClass = isMyTurn ? (playable ? ['playable'] : ['unplayable']) : [];
+
+  renderCardVisuals(cardDiv, card, stateClass);
+
+  cardDiv.onclick = () => {
+    if (!isMyTurn || !playable) return;
+    if (card.color === 'wild') {
+      pendingWildCardId = card.id;
+      document.getElementById('color-modal-title').textContent =
+        card.type === 'wild_roulette' ? 'Choose Color Roulette Target Color' : 'Choose Wild Color';
+      document.getElementById('color-modal').classList.remove('hidden');
+    } else {
+      socket.emit('playCard', { cardId: card.id });
+    }
+  };
+  return cardDiv;
 }
 
 // Lobby Actions
@@ -192,31 +253,42 @@ socket.on('stateUpdate', (state) => {
     ? (state.pendingDrawCount > 0 ? `YOUR TURN — STACK OR TAKE +${state.pendingDrawCount}` : 'YOUR TURN')
     : `WAITING FOR ${activePlayer ? activePlayer.name.toUpperCase() : '...'}`;
 
-  // Render Overlapped Hand with Auto-Raised Playable Cards
-  document.getElementById('my-card-count').textContent = state.myHand.length;
+  // Render Hand (Single row up to 12 cards; switches to 2-stack layout at 13+ cards)
+  const handCount = state.myHand.length;
+  document.getElementById('my-card-count').textContent = handCount;
+
   const handEl = document.getElementById('my-hand');
+  const fragment = document.createDocumentFragment();
+  const useTwoRows = handCount >= 13;
+
+  if (useTwoRows) {
+    handEl.classList.add('two-rows');
+
+    const splitIndex = Math.ceil(handCount / 2);
+    const topCards = state.myHand.slice(0, splitIndex);
+    const bottomCards = state.myHand.slice(splitIndex);
+
+    const topRow = document.createElement('div');
+    topRow.className = 'hand-row top-row';
+    topCards.forEach((c) => topRow.appendChild(createHandCardElement(c, isMyTurn, state)));
+
+    const bottomRow = document.createElement('div');
+    bottomRow.className = 'hand-row bottom-row';
+    bottomCards.forEach((c) => bottomRow.appendChild(createHandCardElement(c, isMyTurn, state)));
+
+    fragment.appendChild(topRow);
+    fragment.appendChild(bottomRow);
+  } else {
+    handEl.classList.remove('two-rows');
+
+    const singleRow = document.createElement('div');
+    singleRow.className = 'hand-row bottom-row';
+    state.myHand.forEach((c) => singleRow.appendChild(createHandCardElement(c, isMyTurn, state)));
+    fragment.appendChild(singleRow);
+  }
+
   handEl.innerHTML = '';
-
-  state.myHand.forEach((card) => {
-    const cardDiv = document.createElement('div');
-    const playable = isMyTurn && canPlayCard(card, state);
-    const stateClass = isMyTurn ? (playable ? ['playable'] : ['unplayable']) : [];
-
-    renderCardVisuals(cardDiv, card, stateClass);
-
-    cardDiv.onclick = () => {
-      if (!isMyTurn || !playable) return;
-      if (card.color === 'wild') {
-        pendingWildCardId = card.id;
-        document.getElementById('color-modal-title').textContent =
-          card.type === 'wild_roulette' ? 'Choose Color Roulette Target Color' : 'Choose Wild Color';
-        document.getElementById('color-modal').classList.remove('hidden');
-      } else {
-        socket.emit('playCard', { cardId: card.id });
-      }
-    };
-    handEl.appendChild(cardDiv);
-  });
+  handEl.appendChild(fragment);
 
   // Handle Pending Action: Optional 7 Card Hand Swap
   document.getElementById('swap-modal').classList.add('hidden');
@@ -272,22 +344,3 @@ document.querySelectorAll('.color-btn').forEach((btn) => {
 });
 
 socket.on('errorMsg', (msg) => alert(msg));
-
-// Preload table background & all card PNGs while in lobby
-window.addEventListener('load', () => {
-  const colors = ['RED', 'YELLOW', 'BLUE', 'GREEN'];
-  const nums = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
-  const actions = ['+2', '+4', 'SKIP', 'ALLSKIP', 'REVERSE', 'STACK'];
-  const wilds = ['+4.png', '+6.png', '+10.png', 'ROULLETE.png', 'BACK.png'];
-
-  const urls = ['/assets/BASE.png', ...wilds.map((f) => `/cards/${encodeURIComponent(f)}`)];
-  colors.forEach((c) => {
-    nums.forEach((n) => urls.push(`/cards/${c}${n}.png`));
-    actions.forEach((a) => urls.push(`/cards/${c}${encodeURIComponent(a)}.png`));
-  });
-
-  urls.forEach((src) => {
-    const img = new Image();
-    img.src = src;
-  });
-});

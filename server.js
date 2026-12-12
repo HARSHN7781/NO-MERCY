@@ -7,7 +7,10 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server);
 
-app.use(express.static('public'));
+// Cache card and table PNGs for 30 days, while keeping HTML/CSS/JS always fresh
+app.use('/cards', express.static('public/cards', { maxAge: '30d', immutable: true }));
+app.use('/assets', express.static('public/assets', { maxAge: '30d', immutable: true }));
+app.use(express.static('public', { maxAge: 0 }));
 
 const rooms = {};
 
