@@ -1,6 +1,8 @@
 @font-face {
   font-family: 'HappyDays';
-  src: url('/assets/Happy-Days.otf') format('opentype');
+  src:
+    url('/assets/Happy%20Days.otf?v=2') format('opentype'),
+    url('/assets/Happy-Days.otf?v=2') format('opentype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -10,7 +12,7 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: 'HappyDays', Impact, 'Arial Black', sans-serif;
+  font-family: 'HappyDays', Impact, 'Arial Black', sans-serif !important;
 }
 
 body {
@@ -58,7 +60,6 @@ input, button {
   border: none;
   font-size: 1.05rem;
   letter-spacing: 1px;
-  font-family: 'HappyDays', Impact, sans-serif;
 }
 input {
   background: #16241b;
@@ -140,7 +141,7 @@ button:hover {
 /* Center Table (YOUR TURN + Piles + COLOR: YELLOW) */
 #center-table {
   position: absolute;
-  top: 41%;
+  top: 40%;
   left: 50%;
   transform: translate(-50%, -50%);
   display: flex;
@@ -243,7 +244,7 @@ button:hover {
 }
 
 /* =========================================================
-   BOTTOM HAND (Positioned Closer to Center for Equal Gap)
+   BOTTOM HAND (YOUR HAND raised higher toward center)
    ========================================================= */
 #my-hand-container {
   position: absolute;
@@ -262,7 +263,8 @@ button:hover {
   font-size: 1.85rem;
   letter-spacing: 1px;
   color: #ffffff;
-  margin-bottom: 14px;
+  /* Raised higher toward the center discard/draw cards */
+  margin-bottom: 24px;
   text-shadow: 0 3px 8px rgba(0, 0, 0, 0.85);
   pointer-events: auto;
 }
@@ -273,7 +275,7 @@ button:hover {
   align-items: center;
   justify-content: flex-end;
   max-width: 98vw;
-  padding-top: 32px;
+  padding-top: 24px;
   margin-bottom: -44px;
   pointer-events: auto;
 }
@@ -463,6 +465,7 @@ button:hover {
   #color-label { font-size: 1.5rem; }
   #active-color-box { left: calc(100% + 12px); }
   .card { width: 96px; height: 142px; }
+  #my-info { margin-bottom: 18px; }
   #my-hand { margin-bottom: -36px; }
   #my-hand.two-rows { margin-bottom: -36px; }
   #my-hand.two-rows .hand-row.top-row { margin-bottom: -84px; }
