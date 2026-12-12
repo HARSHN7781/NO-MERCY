@@ -42,21 +42,22 @@ const WILD_IMAGE_MAP = {
   wild_roulette: 'ROULLETE.png',
 };
 
+// Coordinates tuned to stay strictly inside the green table area below the brown rail
 const ARCH_PRESETS = {
-  1: [{ left: 50, top: 32 }],
-  2: [{ left: 32, top: 38 }, { left: 68, top: 38 }],
-  3: [{ left: 22, top: 48 }, { left: 50, top: 32 }, { left: 78, top: 48 }],
-  4: [{ left: 16, top: 56 }, { left: 38, top: 36 }, { left: 62, top: 36 }, { left: 84, top: 56 }],
-  5: [{ left: 12, top: 64 }, { left: 29, top: 42 }, { left: 50, top: 32 }, { left: 71, top: 42 }, { left: 88, top: 64 }],
-  6: [{ left: 9, top: 72 }, { left: 23, top: 48 }, { left: 41, top: 34 }, { left: 59, top: 34 }, { left: 77, top: 48 }, { left: 91, top: 72 }],
+  1: [{ left: 50, top: 44 }],
+  2: [{ left: 32, top: 48 }, { left: 68, top: 48 }],
+  3: [{ left: 22, top: 58 }, { left: 50, top: 44 }, { left: 78, top: 58 }],
+  4: [{ left: 17, top: 68 }, { left: 38, top: 47 }, { left: 62, top: 47 }, { left: 83, top: 68 }],
+  5: [{ left: 14, top: 76 }, { left: 30, top: 54 }, { left: 50, top: 44 }, { left: 70, top: 54 }, { left: 86, top: 76 }],
+  6: [{ left: 12, top: 82 }, { left: 25, top: 60 }, { left: 41, top: 46 }, { left: 59, top: 46 }, { left: 75, top: 60 }, { left: 88, top: 82 }],
   7: [
-    { left: 6, top: 92 },
-    { left: 17, top: 62 },
-    { left: 30, top: 40 },
-    { left: 44, top: 31 },
-    { left: 56, top: 31 },
-    { left: 70, top: 40 },
-    { left: 83, top: 62 },
+    { left: 10, top: 96 },
+    { left: 19, top: 72 },
+    { left: 31, top: 52 },
+    { left: 44, top: 44 },
+    { left: 56, top: 44 },
+    { left: 69, top: 52 },
+    { left: 81, top: 72 },
   ],
 };
 
@@ -151,7 +152,7 @@ function renderCardVisuals(cardEl, card, extraClasses = []) {
 function createHandCardElement(card, isMyTurn, state) {
   const cardDiv = document.createElement('div');
   const playable = isMyTurn && canPlayCard(card, state);
-  const stateClass = isMyTurn ? (playable ? ['playable'] : ['unplayable']) : [];
+  const stateClass = isMyTurn ? (playable ? ['playable'] : ['unplayable']) : ['waiting-turn'];
 
   renderCardVisuals(cardDiv, card, stateClass);
 
@@ -216,7 +217,7 @@ socket.on('stateUpdate', (state) => {
 
   archEl.innerHTML = orderedOpponents
     .map((p, idx) => {
-      const pos = coords[idx] || { left: 50, top: 35 };
+      const pos = coords[idx] || { left: 50, top: 46 };
       const classes = ['opp-badge'];
       if (p.id === state.turnPlayerId) classes.push('active-turn');
       if (p.eliminated) classes.push('eliminated');
@@ -267,7 +268,6 @@ socket.on('stateUpdate', (state) => {
     handEl.classList.add('two-rows');
 
     // Ensure the lower pile always has strictly more cards than the upper pile
-    // e.g., 13 -> 6 top / 7 bottom; 14 -> 6 top / 8 bottom; 15 -> 7 top / 8 bottom
     const splitIndex = Math.floor((handCount - 1) / 2);
     const topCards = state.myHand.slice(0, splitIndex);
     const bottomCards = state.myHand.slice(splitIndex);

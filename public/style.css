@@ -1,8 +1,8 @@
 @font-face {
   font-family: 'HappyDays';
   src:
-    url('/assets/Happy%20Days.otf?v=4') format('opentype'),
-    url('/assets/Happy-Days.otf?v=4') format('opentype');
+    url('/assets/Happy%20Days.otf?v=5') format('opentype'),
+    url('/assets/Happy-Days.otf?v=5') format('opentype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -364,7 +364,7 @@ button {
   justify-content: center;
 }
 
-/* 2-Stack Layout for 13+ Cards (Lowered slightly so gap matches WAITING FOR text) */
+/* 2-Stack Layout for 13+ Cards */
 #my-hand.two-rows {
   margin-bottom: -66px;
 }
@@ -418,20 +418,16 @@ button {
   z-index: 25;
 }
 
-/* Unplayable Card State during your turn */
-.hand-row .card.unplayable {
+/* Unplayable Card State during your turn & Dull State while waiting for others */
+.hand-row .card.unplayable,
+.hand-row .card.waiting-turn {
   filter: brightness(0.72);
   cursor: not-allowed;
 }
-.hand-row .card.unplayable:hover {
+.hand-row .card.unplayable:hover,
+.hand-row .card.waiting-turn:hover {
   transform: translateY(-10px);
   z-index: 20;
-}
-
-/* Neutral hover when waiting for other players */
-.hand-row .card:not(.playable):not(.unplayable):hover {
-  transform: translateY(-22px) scale(1.04);
-  z-index: 22;
 }
 
 /* CSS Fallback Card Styling */
