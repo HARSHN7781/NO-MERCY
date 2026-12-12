@@ -1,8 +1,8 @@
 @font-face {
   font-family: 'HappyDays';
   src:
-    url('/assets/Happy%20Days.otf?v=5') format('opentype'),
-    url('/assets/Happy-Days.otf?v=5') format('opentype');
+    url('/assets/Happy%20Days.otf?v=6') format('opentype'),
+    url('/assets/Happy-Days.otf?v=6') format('opentype');
   font-weight: normal;
   font-style: normal;
   font-display: swap;
@@ -317,6 +317,37 @@ button {
 }
 
 /* =========================================================
+   DRAW PILE FLYING CARD ANIMATION
+   ========================================================= */
+.flying-draw-card {
+  position: fixed;
+  width: 108px;
+  height: 158px;
+  background: url('/cards/BACK.png') center / contain no-repeat;
+  filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.85));
+  pointer-events: none;
+  z-index: 40;
+  will-change: transform, opacity;
+  transition:
+    transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.36s ease;
+}
+
+@keyframes cardPopIn {
+  0% {
+    opacity: 0;
+    transform: translateY(28px) scale(0.86);
+  }
+  100% {
+    opacity: 1;
+  }
+}
+
+.card.newly-drawn {
+  animation: cardPopIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+/* =========================================================
    BOTTOM HAND
    ========================================================= */
 #my-hand-container {
@@ -552,7 +583,7 @@ button {
     font-size: 1.15rem;
   }
   #status-banner { font-size: 1.25rem; }
-  #draw-pile { width: 84px; height: 122px; }
+  #draw-pile, .flying-draw-card { width: 84px; height: 122px; }
   #discard-pile.card { width: 98px; height: 144px; }
   .color-title { font-size: 1.3rem; }
   #color-label { font-size: 1.5rem; }

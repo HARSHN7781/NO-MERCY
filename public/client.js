@@ -2,6 +2,10 @@ const socket = io();
 let myId = null;
 let pendingWildCardId = null;
 
+// Track previous state to trigger draw animations only when cards are drawn
+let previousHandIds = null;
+let previousOpponentCounts = new Map();
+
 // In-memory decoded bitmap cache so cards render instantaneously with zero lag
 const decodedImageCache = new Map();
 
@@ -90,6 +94,48 @@ function preloadAndDecodeAllAssets() {
 
 preloadAndDecodeAllAssets();
 
+// Animate card(s) flying out of the draw pile toward a target element
+function animateDrawFromPile(targetEl, count = 1, toOpponent = false) {
+  const drawPileEl = document.getElementById('draw-pile');
+  if (!drawPileEl || !targetEl) return;
+
+  const startRect = drawPileEl.getBoundingClientRect();
+  const endRect = targetEl.getBoundingClientRect();
+  if (!startRect.width || !endRect.width) return;
+
+  const maxCardsToAnimate = Math.min(count, 6);
+
+  for (let i = 0; i < maxCardsToAnimate; i++) {
+    setTimeout(() => {
+      const flyer = document.createElement('div');
+      flyer.className = 'flying-draw-card';
+      flyer.style.left = `${startRect.left}px`;
+      flyer.style.top = `${startRect.top}px`;
+      flyer.style.transform = 'translate3d(0, 0, 0) rotate(0deg) scale(1)';
+      flyer.style.opacity = '1';
+      document.body.appendChild(flyer);
+
+      // Force layout reflow so the starting position commits before transition
+      void flyer.offsetWidth;
+
+      const spreadX = (i - (maxCardsToAnimate - 1) / 2) * (toOpponent ? 6 : 22);
+      const targetCenterX = endRect.left + endRect.width / 2 - startRect.width / 2 + spreadX;
+      const targetCenterY = endRect.top + endRect.height / 2 - startRect.height / 2;
+      const dx = targetCenterX - startRect.left;
+      const dy = targetCenterY - startRect.top;
+      const endScale = toOpponent ? 0.45 : 1.05;
+      const endRotate = (i % 2 === 0 ? 1 : -1) * (8 + i * 3);
+
+      flyer.style.transform = `translate3d(${dx}px, ${dy}px, 0) rotate(${endRotate}deg) scale(${endScale})`;
+      flyer.style.opacity = toOpponent ? '0.15' : '0.85';
+
+      setTimeout(() => {
+        flyer.remove();
+      }, 380);
+    }, i * 65);
+  }
+}
+
 function canPlayCard(card, state) {
   const topCard = state.topCard;
   if (!topCard) return false;
@@ -149,10 +195,11 @@ function renderCardVisuals(cardEl, card, extraClasses = []) {
   cardEl.prepend(imgEl);
 }
 
-function createHandCardElement(card, isMyTurn, state) {
+function createHandCardElement(card, isMyTurn, state, isNewlyDrawn = false) {
   const cardDiv = document.createElement('div');
   const playable = isMyTurn && canPlayCard(card, state);
   const stateClass = isMyTurn ? (playable ? ['playable'] : ['unplayable']) : ['waiting-turn'];
+  if (isNewlyDrawn) stateClass.push('newly-drawn');
 
   renderCardVisuals(cardDiv, card, stateClass);
 
@@ -223,12 +270,30 @@ socket.on('stateUpdate', (state) => {
       if (p.eliminated) classes.push('eliminated');
       if (p.cardCount >= 20 && !p.eliminated) classes.push('danger');
 
-      return `<div class="${classes.join(' ')}" style="left: ${pos.left}%; top: ${pos.top}%;">
+      return `<div class="${classes.join(' ')}" data-player-id="${p.id}" style="left: ${pos.left}%; top: ${pos.top}%;">
         <div class="opp-name">${p.name}</div>
         <div class="opp-cards">${p.eliminated ? 'OUT (25+)' : `${p.cardCount} cards`}</div>
       </div>`;
     })
     .join('');
+
+  // Trigger draw animation for any opponent whose card count increased (and wasn't a 7-card swap)
+  if (previousOpponentCounts.size > 0) {
+    orderedOpponents.forEach((p) => {
+      const prevCount = previousOpponentCounts.get(p.id);
+      if (typeof prevCount === 'number' && p.cardCount > prevCount) {
+        const diff = p.cardCount - prevCount;
+        // Skip flying animation if card counts were swapped via a 7 card
+        const myPrevCount = previousHandIds ? previousHandIds.size : state.myHand.length;
+        const wasSevenSwap = state.topCard?.value === 7 && Math.abs(state.myHand.length - myPrevCount) === diff;
+        if (!wasSevenSwap) {
+          const badgeEl = archEl.querySelector(`.opp-badge[data-player-id="${p.id}"]`);
+          animateDrawFromPile(badgeEl, diff, true);
+        }
+      }
+    });
+  }
+  previousOpponentCounts = new Map(orderedOpponents.map((p) => [p.id, p.cardCount]));
 
   // Render Top Discard & Right-Side Active Color
   const discardEl = document.getElementById('discard-pile');
@@ -254,6 +319,18 @@ socket.on('stateUpdate', (state) => {
     ? (state.pendingDrawCount > 0 ? `YOUR TURN — STACK OR TAKE +${state.pendingDrawCount}` : 'YOUR TURN')
     : `WAITING FOR ${activePlayer ? activePlayer.name.toUpperCase() : '...'}`;
 
+  // Detect newly drawn cards in your hand
+  const currentHandIds = new Set(state.myHand.map((c) => c.id));
+  const newlyDrawnIds = new Set();
+  if (previousHandIds !== null) {
+    state.myHand.forEach((c) => {
+      if (!previousHandIds.has(c.id)) {
+        newlyDrawnIds.add(c.id);
+      }
+    });
+  }
+  previousHandIds = currentHandIds;
+
   // Render Hand (Single row up to 12 cards; switches to 2-stack layout at 13+ cards)
   const handCount = state.myHand.length;
   document.getElementById('my-card-count').textContent = handCount;
@@ -274,11 +351,11 @@ socket.on('stateUpdate', (state) => {
 
     const topRow = document.createElement('div');
     topRow.className = 'hand-row top-row';
-    topCards.forEach((c) => topRow.appendChild(createHandCardElement(c, isMyTurn, state)));
+    topCards.forEach((c) => topRow.appendChild(createHandCardElement(c, isMyTurn, state, newlyDrawnIds.has(c.id))));
 
     const bottomRow = document.createElement('div');
     bottomRow.className = 'hand-row bottom-row';
-    bottomCards.forEach((c) => bottomRow.appendChild(createHandCardElement(c, isMyTurn, state)));
+    bottomCards.forEach((c) => bottomRow.appendChild(createHandCardElement(c, isMyTurn, state, newlyDrawnIds.has(c.id))));
 
     fragment.appendChild(topRow);
     fragment.appendChild(bottomRow);
@@ -288,12 +365,17 @@ socket.on('stateUpdate', (state) => {
 
     const singleRow = document.createElement('div');
     singleRow.className = 'hand-row bottom-row';
-    state.myHand.forEach((c) => singleRow.appendChild(createHandCardElement(c, isMyTurn, state)));
+    state.myHand.forEach((c) => singleRow.appendChild(createHandCardElement(c, isMyTurn, state, newlyDrawnIds.has(c.id))));
     fragment.appendChild(singleRow);
   }
 
   handEl.innerHTML = '';
   handEl.appendChild(fragment);
+
+  // Trigger flying draw animation from draw pile into your hand when cards were drawn
+  if (newlyDrawnIds.size > 0) {
+    animateDrawFromPile(handEl, newlyDrawnIds.size, false);
+  }
 
   // Handle Pending Action: Optional 7 Card Hand Swap
   document.getElementById('swap-modal').classList.add('hidden');
