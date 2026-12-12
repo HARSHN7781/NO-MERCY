@@ -4,24 +4,25 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>UNO No Mercy - 8 Player</title>
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
-  <!-- LOBBY SCREEN -->
+  <!-- LOBBY SCREEN (/assets/LOGIN.png) -->
   <div id="lobby-screen" class="screen">
-    <h1>UNO NO MERCY</h1>
-    <div id="join-form">
-      <input type="text" id="player-name" placeholder="Your Name" maxlength="14" />
-      <input type="text" id="room-code" placeholder="Room Code (e.g. SQUAD)" maxlength="10" />
-      <button id="join-btn">Join / Create Room</button>
-    </div>
+    <div id="lobby-right-panel">
+      <div id="join-form">
+        <input type="text" id="player-name" placeholder="YOUR NAME" maxlength="14" />
+        <input type="text" id="room-code" placeholder="ROOM CODE (E.G. SQUAD)" maxlength="10" />
+        <button id="join-btn">JOIN / CREATE ROOM</button>
+      </div>
 
-    <div id="waiting-room" class="hidden">
-      <h2>Room: <span id="display-room-code"></span></h2>
-      <p>Players (<span id="player-count">0</span>/8):</p>
-      <ul id="player-list"></ul>
-      <button id="start-btn" class="hidden">Start Game</button>
-      <p id="wait-msg">Waiting for host to start...</p>
+      <div id="waiting-room" class="hidden">
+        <h2>ROOM: <span id="display-room-code"></span></h2>
+        <p class="players-header">PLAYERS (<span id="player-count">0</span>/8):</p>
+        <ul id="player-list"></ul>
+        <button id="start-btn" class="hidden">START GAME</button>
+        <p id="wait-msg">WAITING FOR HOST TO START...</p>
+      </div>
     </div>
   </div>
 
@@ -83,6 +84,6 @@
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
-  <script src="client.js?v=2"></script>
+  <script src="client.js?v=3"></script>
 </body>
 </html>

@@ -66,7 +66,7 @@ function preloadAndDecodeAllAssets() {
   const actions = ['+2', '+4', 'SKIP', 'ALLSKIP', 'REVERSE', 'STACK'];
   const wilds = ['+4.png', '+6.png', '+10.png', 'ROULLETE.png', 'BACK.png'];
 
-  const urls = ['/assets/BASE.png', ...wilds.map((f) => `/cards/${encodeURIComponent(f)}`)];
+  const urls = ['/assets/LOGIN.png', '/assets/BASE.png', ...wilds.map((f) => `/cards/${encodeURIComponent(f)}`)];
   colors.forEach((c) => {
     nums.forEach((n) => urls.push(`/cards/${c}${n}.png`));
     actions.forEach((a) => urls.push(`/cards/${c}${encodeURIComponent(a)}.png`));
