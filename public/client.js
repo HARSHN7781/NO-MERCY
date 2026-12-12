@@ -257,14 +257,18 @@ socket.on('stateUpdate', (state) => {
   const handCount = state.myHand.length;
   document.getElementById('my-card-count').textContent = handCount;
 
+  const handContainerEl = document.getElementById('my-hand-container');
   const handEl = document.getElementById('my-hand');
   const fragment = document.createDocumentFragment();
   const useTwoRows = handCount >= 13;
 
   if (useTwoRows) {
+    handContainerEl.classList.add('two-stack-mode');
     handEl.classList.add('two-rows');
 
-    const splitIndex = Math.ceil(handCount / 2);
+    // Ensure the lower pile always has strictly more cards than the upper pile
+    // e.g., 13 -> 6 top / 7 bottom; 14 -> 6 top / 8 bottom; 15 -> 7 top / 8 bottom
+    const splitIndex = Math.floor((handCount - 1) / 2);
     const topCards = state.myHand.slice(0, splitIndex);
     const bottomCards = state.myHand.slice(splitIndex);
 
@@ -279,6 +283,7 @@ socket.on('stateUpdate', (state) => {
     fragment.appendChild(topRow);
     fragment.appendChild(bottomRow);
   } else {
+    handContainerEl.classList.remove('two-stack-mode');
     handEl.classList.remove('two-rows');
 
     const singleRow = document.createElement('div');
