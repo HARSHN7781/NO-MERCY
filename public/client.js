@@ -1,6 +1,7 @@
 const socket = io();
 let myId = null;
 let pendingWildCardId = null;
+let deckAssetsPreloaded = false;
 
 // In-memory decoded bitmap cache so cards render instantaneously with zero lag
 const decodedImageCache = new Map();
@@ -36,10 +37,10 @@ const COLOR_IMAGE_MAP = {
 };
 
 const WILD_IMAGE_MAP = {
-  wild_reverse_draw4: '+4.png',
-  wild_draw6: '+6.png',
-  wild_draw10: '+10.png',
-  wild_roulette: 'ROULLETE.png',
+  wild_reverse_draw4: '+4.webp',
+  wild_draw6: '+6.webp',
+  wild_draw10: '+10.webp',
+  wild_roulette: 'ROULLETE.webp',
 };
 
 // Coordinates tuned to stay strictly inside the green table area below the brown rail
@@ -61,34 +62,40 @@ const ARCH_PRESETS = {
   ],
 };
 
-function preloadAndDecodeAllAssets() {
+function cacheImageUrl(src) {
+  if (decodedImageCache.has(src)) return;
+  const img = new Image();
+  img.decoding = 'async';
+  img.src = src;
+  if (img.decode) {
+    img.decode()
+      .then(() => decodedImageCache.set(src, img))
+      .catch(() => {});
+  } else {
+    img.onload = () => decodedImageCache.set(src, img);
+  }
+}
+
+function preloadDeckAssets() {
+  if (deckAssetsPreloaded) return;
+  deckAssetsPreloaded = true;
+
   const colors = ['RED', 'YELLOW', 'BLUE', 'GREEN'];
   const nums = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   const actions = ['+2', '+4', 'SKIP', 'ALLSKIP', 'REVERSE', 'STACK'];
-  const wilds = ['+4.png', '+6.png', '+10.png', 'ROULLETE.png', 'BACK.png'];
+  const wilds = ['+4.webp', '+6.webp', '+10.webp', 'ROULLETE.webp', 'BACK.webp'];
 
-  const urls = ['/assets/LOGIN.png', '/assets/BASE.png', ...wilds.map((f) => `/cards/${encodeURIComponent(f)}`)];
+  const urls = ['/assets/BASE.png', ...wilds.map((f) => `/cards/${encodeURIComponent(f)}`)];
   colors.forEach((c) => {
-    nums.forEach((n) => urls.push(`/cards/${c}${n}.png`));
-    actions.forEach((a) => urls.push(`/cards/${c}${encodeURIComponent(a)}.png`));
+    nums.forEach((n) => urls.push(`/cards/${c}${n}.webp`));
+    actions.forEach((a) => urls.push(`/cards/${c}${encodeURIComponent(a)}.webp`));
   });
 
-  urls.forEach((src) => {
-    if (decodedImageCache.has(src)) return;
-    const img = new Image();
-    img.decoding = 'async';
-    img.src = src;
-    if (img.decode) {
-      img.decode()
-        .then(() => decodedImageCache.set(src, img))
-        .catch(() => {});
-    } else {
-      img.onload = () => decodedImageCache.set(src, img);
-    }
-  });
+  urls.forEach(cacheImageUrl);
 }
 
-preloadAndDecodeAllAssets();
+// Preload login artwork immediately; preload game table + WebP deck once player enters a room
+cacheImageUrl('/assets/LOGIN.png');
 
 function canPlayCard(card, state) {
   const topCard = state.topCard;
@@ -110,16 +117,16 @@ function canPlayCard(card, state) {
 
 function getCardImagePath(card) {
   if (card.color === 'wild') {
-    const fileName = WILD_IMAGE_MAP[card.type] || `${card.type.toUpperCase()}.png`;
+    const fileName = WILD_IMAGE_MAP[card.type] || `${card.type.toUpperCase()}.webp`;
     return `/cards/${encodeURIComponent(fileName)}`;
   }
 
   const colorPrefix = card.color.toUpperCase();
   if (card.type === 'number') {
-    return `/cards/${colorPrefix}${card.value}.png`;
+    return `/cards/${colorPrefix}${card.value}.webp`;
   }
   const typeSuffix = COLOR_IMAGE_MAP[card.type] || card.type.toUpperCase();
-  return `/cards/${colorPrefix}${encodeURIComponent(typeSuffix)}.png`;
+  return `/cards/${colorPrefix}${encodeURIComponent(typeSuffix)}.webp`;
 }
 
 function renderCardVisuals(cardEl, card, extraClasses = []) {
@@ -175,12 +182,14 @@ document.getElementById('join-btn').onclick = () => {
   const playerName = document.getElementById('player-name').value.trim();
   const roomCode = document.getElementById('room-code').value.trim();
   if (!playerName || !roomCode) return alert('Enter your name and a room code.');
+  preloadDeckAssets();
   socket.emit('joinRoom', { roomCode, playerName });
 };
 
 document.getElementById('start-btn').onclick = () => socket.emit('startGame');
 
 socket.on('lobbyUpdate', ({ roomCode, hostId, players }) => {
+  preloadDeckAssets();
   document.getElementById('join-form').classList.add('hidden');
   document.getElementById('waiting-room').classList.remove('hidden');
   document.getElementById('display-room-code').textContent = roomCode;
@@ -197,6 +206,7 @@ socket.on('lobbyUpdate', ({ roomCode, hostId, players }) => {
 
 // Game State Updates
 socket.on('stateUpdate', (state) => {
+  preloadDeckAssets();
   myId = state.myId;
   document.getElementById('lobby-screen').classList.add('hidden');
   document.getElementById('game-screen').classList.remove('hidden');
