@@ -1,9 +1,9 @@
 const socket = io();
 let myId = null;
 let pendingWildCardId = null;
-let deckAssetsPreloaded = false;
+let deckPreloadStarted = false;
 
-// In-memory decoded bitmap cache so cards render instantaneously with zero lag
+// Stores fully decoded HTMLImageElement instances in RAM so cards never flash or load mid-game
 const decodedImageCache = new Map();
 
 const STACK_RANK = {
@@ -43,7 +43,6 @@ const WILD_IMAGE_MAP = {
   wild_roulette: 'ROULLETE.webp',
 };
 
-// Coordinates tuned to stay strictly inside the green table area below the brown rail
 const ARCH_PRESETS = {
   1: [{ left: 50, top: 44 }],
   2: [{ left: 32, top: 48 }, { left: 68, top: 48 }],
@@ -62,40 +61,59 @@ const ARCH_PRESETS = {
   ],
 };
 
-function cacheImageUrl(src) {
-  if (decodedImageCache.has(src)) return;
+function preloadAndDecodeImage(src) {
+  if (decodedImageCache.has(src)) return Promise.resolve(decodedImageCache.get(src));
   const img = new Image();
   img.decoding = 'async';
   img.src = src;
-  if (img.decode) {
-    img.decode()
-      .then(() => decodedImageCache.set(src, img))
-      .catch(() => {});
-  } else {
-    img.onload = () => decodedImageCache.set(src, img);
-  }
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      decodedImageCache.set(src, img);
+      resolve(img);
+    };
+    if (img.decode) {
+      img.decode().then(finish).catch(() => {
+        img.onload = finish;
+        img.onerror = () => resolve(null);
+      });
+    } else {
+      img.onload = finish;
+      img.onerror = () => resolve(null);
+    }
+  });
 }
 
-function preloadDeckAssets() {
-  if (deckAssetsPreloaded) return;
-  deckAssetsPreloaded = true;
+function preloadEveryCardInMemory() {
+  if (deckPreloadStarted) return;
+  deckPreloadStarted = true;
 
   const colors = ['RED', 'YELLOW', 'BLUE', 'GREEN'];
   const nums = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
   const actions = ['+2', '+4', 'SKIP', 'ALLSKIP', 'REVERSE', 'STACK'];
   const wilds = ['+4.webp', '+6.webp', '+10.webp', 'ROULLETE.webp', 'BACK.webp'];
 
-  const urls = ['/assets/BASE.png', ...wilds.map((f) => `/cards/${encodeURIComponent(f)}`)];
+  const allUrls = ['/assets/BASE.png', ...wilds.map((f) => `/cards/${encodeURIComponent(f)}`)];
   colors.forEach((c) => {
-    nums.forEach((n) => urls.push(`/cards/${c}${n}.webp`));
-    actions.forEach((a) => urls.push(`/cards/${c}${encodeURIComponent(a)}.webp`));
+    nums.forEach((n) => allUrls.push(`/cards/${c}${n}.webp`));
+    actions.forEach((a) => allUrls.push(`/cards/${c}${encodeURIComponent(a)}.webp`));
   });
 
-  urls.forEach(cacheImageUrl);
+  // Load in clean batches of 12 so all 69 card WebPs are decoded and pinned in RAM within ~1 second
+  let idx = 0;
+  function nextBatch() {
+    const slice = allUrls.slice(idx, idx + 12);
+    if (!slice.length) return;
+    idx += 12;
+    Promise.all(slice.map(preloadAndDecodeImage)).then(nextBatch);
+  }
+  nextBatch();
 }
 
-// Preload login artwork immediately; preload game table + WebP deck once player enters a room
-cacheImageUrl('/assets/LOGIN.png');
+// Start preloading LOGIN.png immediately, then preload every single card right behind it
+preloadAndDecodeImage('/assets/LOGIN.png').then(() => {
+  setTimeout(preloadEveryCardInMemory, 150);
+});
 
 function canPlayCard(card, state) {
   const topCard = state.topCard;
@@ -149,6 +167,8 @@ function renderCardVisuals(cardEl, card, extraClasses = []) {
   imgEl.src = imgPath;
   imgEl.alt = `${card.color} ${card.type}`;
   imgEl.className = 'card-img';
+  imgEl.fetchPriority = 'high';
+  imgEl.onload = () => decodedImageCache.set(imgPath, imgEl);
   imgEl.onerror = function () {
     cardEl.classList.remove('has-image');
     imgEl.remove();
@@ -182,14 +202,14 @@ document.getElementById('join-btn').onclick = () => {
   const playerName = document.getElementById('player-name').value.trim();
   const roomCode = document.getElementById('room-code').value.trim();
   if (!playerName || !roomCode) return alert('Enter your name and a room code.');
-  preloadDeckAssets();
+  preloadEveryCardInMemory();
   socket.emit('joinRoom', { roomCode, playerName });
 };
 
 document.getElementById('start-btn').onclick = () => socket.emit('startGame');
 
 socket.on('lobbyUpdate', ({ roomCode, hostId, players }) => {
-  preloadDeckAssets();
+  preloadEveryCardInMemory();
   document.getElementById('join-form').classList.add('hidden');
   document.getElementById('waiting-room').classList.remove('hidden');
   document.getElementById('display-room-code').textContent = roomCode;
@@ -206,7 +226,7 @@ socket.on('lobbyUpdate', ({ roomCode, hostId, players }) => {
 
 // Game State Updates
 socket.on('stateUpdate', (state) => {
-  preloadDeckAssets();
+  preloadEveryCardInMemory();
   myId = state.myId;
   document.getElementById('lobby-screen').classList.add('hidden');
   document.getElementById('game-screen').classList.remove('hidden');
@@ -277,7 +297,6 @@ socket.on('stateUpdate', (state) => {
     handContainerEl.classList.add('two-stack-mode');
     handEl.classList.add('two-rows');
 
-    // Ensure the lower pile always has strictly more cards than the upper pile
     const splitIndex = Math.floor((handCount - 1) / 2);
     const topCards = state.myHand.slice(0, splitIndex);
     const bottomCards = state.myHand.slice(splitIndex);
